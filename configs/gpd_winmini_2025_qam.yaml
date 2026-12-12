@@ -1,0 +1,15 @@
+version: 1
+kind: CapabilityMap
+name: GPD Win Mini 2025 QAM
+id: gpd_winmini_2025_qam
+mapping:
+  - name: Menu + A to QuickAccess
+    source_events:
+      - gamepad:
+          button: Guide
+      - gamepad:
+          button: South
+    target_event:
+      gamepad:
+        button: QuickAccess
+filtered_events: []
