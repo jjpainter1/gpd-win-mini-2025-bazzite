@@ -33,11 +33,11 @@ Do this before installing Bazzite.
 
 ## Bazzite 45 architecture
 
-This image's handheld stack is Valve's `steamos-manager` (`steamosctl`), InputPlumber `0.84.0`, and OpenGamepadUI. OpenGamepadUI emulates a `deck-uhid` controller. This kit does not use Handheld Daemon (`hhd`).
+This image's handheld stack is Valve's `steamos-manager` (`steamosctl`), InputPlumber `0.84.0`, and OpenGamepadUI. OpenGamepadUI's default controller target is Steam Deck (`deck-uhid`). On this Mini, Gaming Mode uses Xbox Elite (`xbox-elite`) so Steam's native `Menu + A` opens the Quick Access Menu. This kit does not use Handheld Daemon (`hhd`).
 
 Bazzite creates a 47 GB Btrfs hibernate swapfile at `/var/swap/swapfile`. The scripts do not create or resize it. Hibernation needs that file.
 
-The stock 2025 InputPlumber profile leaves out the 2024 `touchpad_driver_2024` source block. Adding that block breaks cursor dragging in Gamescope ([Bazzite issue #5487](https://github.com/ublue-os/bazzite/issues/5487)). The device override in this repo keeps that 2025 behavior. In Gaming Mode, click with the gamepad or with L1+R1.
+The stock 2025 InputPlumber profile leaves out the 2024 `touchpad_driver_2024` source block. Adding that block breaks cursor dragging in Gamescope ([Bazzite issue #5487](https://github.com/ublue-os/bazzite/issues/5487)). Leave `/etc/inputplumber/` stock. In Gaming Mode, click with the gamepad or with L1+R1.
 
 ## Tweaks in this kit
 
@@ -58,20 +58,22 @@ Gaming Mode's power button and Steam's Sleep menu send a suspend request. The ov
 
 ### 3. Quick Access Menu shortcut (`Menu + A`)
 
-InputPlumber capability map `gpd_winmini_2025_qam` plus device override `50-gpd_winmini_2025.yaml`.
+Set this in Gaming Mode. It is an OpenGamepadUI controller target, and this kit installs no InputPlumber files for it.
 
-`Guide + South` (`Menu + A`) becomes `QuickAccess` (`...`) on the `deck-uhid` target OpenGamepadUI uses.
+1. Press `Menu + B` to open OpenGamepadUI.
+2. Open **Gamepad / Input**.
+3. Set the controller target from Steam Deck (`deck-uhid`) to **Xbox Elite (`xbox-elite`)**.
 
-- `Menu` alone stays the Steam menu.
-- `Menu + B` stays OpenGamepadUI.
-- The override keeps the stock 2025 touchpad behavior (no 2024 touchpad block).
+`deck-uhid` expects a dedicated Steam Deck `...` button. `xbox-elite` enables Steam's native `Menu + A` chord for the Quick Access Menu, with stock `/etc/inputplumber/` and no CapabilityMap override. An earlier InputPlumber `CapabilityMap` (`Guide + South` -> `QuickAccess`) made InputPlumber consume standalone `Menu` (`Guide`) and `A` (`South`), so those buttons stopped working on their own in Gaming Mode.
 
-InputPlumber 0.84 does not read loose files in `/etc/inputplumber/`. It loads:
+Checked on this Mini (`G1617-02`, Bazzite Deck 45) with `xbox-elite` and stock `/etc/inputplumber/`:
 
-- capability maps from `/etc/inputplumber/capability_maps.d/`
-- composite devices from `/etc/inputplumber/devices.d/` and `/usr/share/inputplumber/devices/`
+- `Menu + A` opens the Quick Access Menu.
+- `Menu` alone opens the Steam menu.
+- `A` stays A.
+- `Menu + B` opens OpenGamepadUI.
 
-When two device files share a name, the `/etc/inputplumber/devices.d/` copy is used. Bazzite's stock 2025 profile is already named `50-gpd_winmini_2025.yaml`, so the script installs the override under that same name.
+Switch the OpenGamepadUI controller target back to `deck-uhid` to undo this.
 
 ### 4. Desktop Mode tips
 
@@ -89,22 +91,17 @@ configs/
   winmini-power.service
   99-winmini-hibernate.conf
   systemd-suspend-override.conf
-  gpd_winmini_2025_qam.yaml
-  50-gpd_winmini_2025.yaml
 scripts/
   setup-power.sh
   revert-power.sh
   setup-hibernate.sh
   revert-hibernate.sh
-  setup-qam.sh
-  revert-qam.sh
 ```
 
 | Script | Installs | Removes |
 | --- | --- | --- |
 | `setup-power.sh` / `revert-power.sh` | `/etc/systemd/system/winmini-power.service`; TDP 10W; boost off | unit removed; EPP `balance_performance`; boost on; TDP 28W |
 | `setup-hibernate.sh` / `revert-hibernate.sh` | logind drop-in and `systemd-suspend.service` override | both drop-ins |
-| `setup-qam.sh` / `revert-qam.sh` | `/etc/inputplumber/capability_maps.d/gpd_winmini_2025_qam.yaml` and `/etc/inputplumber/devices.d/50-gpd_winmini_2025.yaml` | both drop-ins |
 
 `steamosctl` is applied as the user who ran `sudo`, on that user's D-Bus session. If that session is not available, the power script prints the `steamosctl` commands and continues. Run the printed commands in a desktop terminal as your user.
 
@@ -124,11 +121,13 @@ The path can be anywhere. `sudo /path/to/gpd-win-mini-2025-bazzite/install-all.s
 
 1. `scripts/setup-power.sh`
 2. `scripts/setup-hibernate.sh`
-3. `scripts/setup-qam.sh`
 
 Re-running it is safe. It overwrites the same files and restarts the same units.
 
-After it finishes, do the two Desktop Mode steps in tweak 4 (KDE Wallet and the Fcitx5 popup).
+After it finishes:
+
+1. In Gaming Mode, press `Menu + B`, open OpenGamepadUI, then Gamepad / Input, and set the controller target to Xbox Elite (`xbox-elite`). See tweak 3.
+2. Do the two Desktop Mode steps in tweak 4 (KDE Wallet and the Fcitx5 popup).
 
 If the power script prints `steamosctl` commands, run them as your user:
 
@@ -145,11 +144,12 @@ sudo ./revert-all.sh
 
 `revert-all.sh` runs, in order:
 
-1. `scripts/revert-qam.sh`
-2. `scripts/revert-hibernate.sh`
-3. `scripts/revert-power.sh`
+1. `scripts/revert-hibernate.sh`
+2. `scripts/revert-power.sh`
 
 Power revert restores CPU boost (`steamosctl set-cpu-boost-state 1`), a 28W TDP limit (`steamosctl set-tdp-limit 28`), and AMD P-State EPP `balance_performance`. If `steamosctl` is not reachable under sudo, the script prints those two commands.
+
+The Xbox Elite controller target is a Gaming Mode setting. `revert-all.sh` leaves it as you set it. Switch OpenGamepadUI back to `deck-uhid` to undo tweak 3.
 
 ### Per-module commands
 
@@ -159,7 +159,4 @@ sudo ./scripts/revert-power.sh
 
 sudo ./scripts/setup-hibernate.sh
 sudo ./scripts/revert-hibernate.sh
-
-sudo ./scripts/setup-qam.sh
-sudo ./scripts/revert-qam.sh
 ```
